@@ -1,0 +1,11 @@
+tf_env/
+dataset/
+dataset_realtime/
+ravdess_raw/
+models/
+__pycache__/
+.vscode/
+*.h5
+*.pt
+*.ckpt
+dataset/

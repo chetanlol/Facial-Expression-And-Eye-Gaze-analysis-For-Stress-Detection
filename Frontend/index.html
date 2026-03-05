@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Stress Detection System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="header">
+    <h1>🧠 Real-Time Stress Detection System</h1>
+    <p class="subtitle">Advanced AI-Powered Facial Analysis</p>
+</div>
+
+<div class="container">
+    
+    <div class="left-panel">
+        <div class="video-section">
+            <div class="video-wrapper">
+                <video id="video" autoplay></video>
+                <canvas id="overlay"></canvas>
+                <img id="preview" style="display:none"/>
+                
+                <div class="detection-overlay" id="detectionOverlay">
+                    <div class="status-badge" id="statusBadge">
+                        <span id="status">⏳ Initializing...</span>
+                    </div>
+                    <div class="prob-display" id="probDisplay">
+                        <span id="probability" style="font-size: 2rem; font-weight: bold;">---%</span>
+                    </div>
+                    <div class="frame-counter" id="frameCounter">Analysis #0</div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-start" id="startCameraBtn">
+                    <span>📹</span> Start Camera
+                </button>
+                <button class="btn btn-stop" id="stopCameraBtn">
+                    <span>⏹️</span> Stop Camera
+                </button>
+                <button class="btn btn-check" id="checkStressBtn">
+                    <span>🔍</span> Analyze Stress
+                </button>
+                <button class="btn btn-monitor" id="startRealtimeBtn">
+                    <span>📊</span> Real-Time Monitor
+                </button>
+                <label for="upload" class="btn btn-upload">
+                    <span>📁</span> Upload Image
+                </label>
+                <input type="file" id="upload" accept="image/*" style="display:none">
+                <button class="btn btn-clear" id="clearResultBtn">
+                    <span>🔄</span> Reset
+                </button>
+            </div>
+        </div>
+
+        <div class="physio-section">
+            <h3>Physiological Inputs</h3>
+            <div class="physio-row">
+                <label>Heart Rate (bpm)</label>
+                <input type="number" id="inputHR" min="30" max="220" placeholder="e.g. 72">
+                <button class="btn btn-hr" id="submitHRBtn" title="Submit manual heart rate">Submit</button>
+            </div>
+            <div class="hr-display">
+                <div class="hr-value">
+                    <span id="currentHR">--</span>
+                    <span class="hr-unit">bpm</span>
+                </div>
+                <div class="hr-status" id="hrStatus">Waiting for data...</div>
+            </div>
+            <div class="timer-section">
+                <label>Analysis Duration</label>
+                <div style="font-size: 1.2em; font-weight: bold; color: #007bff;">10 seconds (real-time analysis)</div>
+                <button id="startTimerBtn" class="btn btn-timer">Start 10-Second Analysis</button>
+                <div id="timerDisplay" class="timer-display">00:10</div>
+            </div>
+            <p class="note">💡 <strong>Note:</strong> Heart Rate input is <strong>optional</strong>. If entered, it enhances stress detection accuracy by 20%. System analyzes facial expression first; HR adds multimodal fusion. Normal HR range: 60-100 bpm.</p>
+        </div>
+    </div>
+
+    <div class="right-panel">
+        <div class="info-section">
+            <div class="metrics-card">
+                <h3>📊 Detection Metrics</h3>
+                <div class="metric-item">
+                    <span class="metric-label">Stress Probability:</span>
+                    <span class="metric-value" id="metricProb" title="Overall stress score from fusion">N/A</span>
+                </div>
+                <div class="metric-item">
+                    <span class="metric-label">Detection Status:</span>
+                    <span class="metric-value" id="metricStatus" title="Current stress level">Waiting...</span>
+                </div>
+                <div class="metric-item">
+                    <span class="metric-label">Confidence Level:</span>
+                    <span class="metric-value" id="metricConfidence" title="Fusion type or confidence">N/A</span>
+                </div>
+                <div class="metric-item">
+                    <span class="metric-label">Analysis Mode:</span>
+                    <span class="metric-value" id="metricMode" title="Camera or image mode">Real-time</span>
+                </div>
+                <div class="metric-item">
+                    <span class="metric-label">Facial Score:</span>
+                    <span class="metric-value" id="facialScore" title="AI facial analysis score">N/A</span>
+                </div>
+                <div class="metric-item">
+                    <span class="metric-label">HR Score:</span>
+                    <span class="metric-value" id="hrScore" title="Heart rate contribution">N/A</span>
+                </div>
+            </div>
+
+            <div class="suggestions-card" id="suggestions">
+                <h3>💡 Recommendations</h3>
+                <p class="suggestions-placeholder">Start camera or upload an image to receive personalized wellness recommendations...</p>
+            </div>
+
+            <div class="info-card">
+                <h3>📈 Stress Trend (Last 20 Analyses)</h3>
+                <canvas id="stressChart" width="400" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
