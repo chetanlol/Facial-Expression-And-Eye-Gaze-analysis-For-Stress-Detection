@@ -13,6 +13,9 @@ let analysisInterval = null;
 let facialScores = [];
 let analysisDuration = 10; // 10 second analysis window
 
+// API configuration
+const API_BASE = "http://127.0.0.1:5001";
+
 // WebSocket connection for real-time physiological data
 let socket = null;
 let realtimePhysioData = {
@@ -59,7 +62,7 @@ function initWebSocket() {
         }
         
         console.log('✅ Socket.IO library found, connecting to backend...');
-        socket = io('http://127.0.0.1:5000', {
+        socket = io(API_BASE, {
             transports: ['websocket', 'polling'],
             timeout: 5000,
             reconnection: true,
@@ -163,7 +166,7 @@ function submitManualHR() {
     }
     
     // Send manual HR to backend
-    fetch('http://127.0.0.1:5000/manual_hr', {
+    fetch(`${API_BASE}/manual_hr`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hr: hr })
@@ -218,19 +221,41 @@ if (document.readyState === 'loading') {
 }
 
 function startCamera() {
-    navigator.mediaDevices.getUserMedia({ video: true })
+    console.log("📷 Starting camera...");
+    
+    navigator.mediaDevices.getUserMedia({ 
+        video: { 
+            width: { ideal: 640 }, 
+            height: { ideal: 480 },
+            facingMode: "user"
+        } 
+    })
         .then(s => {
+            console.log("✅ Camera access granted");
             stream = s;
             video.srcObject = stream;
             video.style.display = "block";
             preview.style.display = "none";
             
-            updateStatus("📹 Camera Active - Ready to Analyze", "status-waiting");
-            document.getElementById("metricMode").textContent = "Live Camera";
+            // Wait for video to be ready
+            video.onloadedmetadata = function() {
+                console.log("🎥 Video metadata loaded - dimensions:", video.videoWidth, "x", video.videoHeight);
+                // Ensure video starts playing
+                video.play().then(() => {
+                    console.log("▶️ Video playing");
+                    updateStatus("📹 Camera Active - Ready to Analyze", "status-waiting");
+                    document.getElementById("metricMode").textContent = "Live Camera";
+                }).catch(err => {
+                    console.error("❌ Video play failed:", err);
+                    updateStatus("❌ Video play failed", "status-stress");
+                });
+            };
+            
+            updateStatus("📹 Camera starting...", "status-waiting");
         })
         .catch(err => {
-            updateStatus("❌ Camera Error", "status-stress");
-            console.error(err);
+            console.error("❌ Camera error:", err);
+            updateStatus("❌ Camera Error: " + err.message, "status-stress");
         });
 }
 
@@ -351,38 +376,111 @@ function startMinuteAnalysis() {
 }
 
 function captureAndAnalyzeFrame() {
+
     let cameraActive = video.srcObject && stream;
     let imageUploaded = preview.src && preview.style.display !== "none";
-    
+
     if (cameraActive) {
+
+        // Ensure video is ready and playing
+        if (video.videoWidth === 0 || video.videoHeight === 0) {
+            console.log("⚠ Video not ready yet - width:", video.videoWidth, "height:", video.videoHeight);
+            return;
+        }
+        
+        if (video.paused || video.ended) {
+            console.log("⚠ Video is not playing - paused:", video.paused, "ended:", video.ended);
+            return;
+        }
+        
+        // Check if video element is visible
+        let videoRect = video.getBoundingClientRect();
+        if (videoRect.width === 0 || videoRect.height === 0) {
+            console.log("⚠ Video element not visible on screen");
+            return;
+        }
+
+        console.log("📹 Capturing frame from video - dimensions:", video.videoWidth, "x", video.videoHeight, "visible size:", videoRect.width, "x", videoRect.height);
+
         let canvas = document.createElement("canvas");
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
+
         let ctx = canvas.getContext("2d");
-        ctx.drawImage(video, 0, 0);
-        canvas.toBlob(blob => analyzeFrame(blob));
-    } else if (imageUploaded && isAnalyzing) {
-        // For uploaded images, just analyze once at the end during analysis mode
-        if (facialScores.length === 0) {
-            fetch(preview.src)
-                .then(res => res.blob())
-                .then(blob => analyzeFrame(blob));
+        if (!ctx) {
+            console.error("❌ Could not get canvas context");
+            return;
         }
+        
+        console.log("🎨 Drawing video frame to canvas");
+        ctx.drawImage(video, 0, 0);
+        
+        // Check if canvas has content (not all black)
+        let imageData = ctx.getImageData(0, 0, 1, 1);
+        let isBlack = imageData.data[0] === 0 && imageData.data[1] === 0 && imageData.data[2] === 0;
+        if (isBlack) {
+            console.log("⚠️ Canvas appears to be black/empty - video might not be displaying properly");
+        }
+
+        canvas.toBlob(function(blob){
+
+            if(!blob){
+                console.log("❌ Blob generation failed - canvas might be empty or tainted");
+                return;
+            }
+
+            console.log("📸 Frame captured successfully, blob size:", blob.size, "bytes, type:", blob.type);
+            analyzeFrame(blob);
+
+        }, "image/jpeg", 0.9);
+
+    } 
+    else if (imageUploaded && isAnalyzing) {
+
+        if (facialScores.length === 0) {
+
+            fetch(preview.src)
+            .then(res => res.blob())
+            .then(blob => {
+                console.log("📷 Uploaded image sent for analysis");
+                analyzeFrame(blob);
+            });
+
+        }
+
     }
 }
 
 function analyzeFrame(blob) {
+    console.log("🔍 Starting frame analysis, blob size:", blob.size);
+    
     // Send frame for facial analysis and combine with physiological data
     let formData = new FormData();
     formData.append("image", blob);
     
-    fetch("http://127.0.0.1:5000/predict", {
+    console.log("📡 Sending request to:", `${API_BASE}/predict`);
+    
+    fetch(`${API_BASE}/predict`, {
         method: "POST",
         body: formData
     })
-    .then(res => res.json())
+    .then(res => {
+        console.log("📥 Response received, status:", res.status);
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+        }
+        return res.json();
+    })
     .then(data => {
+        console.log("✅ Analysis result:", data);
+        
         if (data.facial_score !== undefined) {
+            // if smile detected we may have adjusted probability in backend
+            if (data.smile_detected) {
+                console.log("🙂 Smile detected, backend scaled stress down");
+                updateStatus("😊 Smile detected – stress reduced", "status-waiting");
+            }
+
             // Only accumulate scores during 10-second analysis, not real-time monitoring
             if (isAnalyzing) {
                 facialScores.push(data.facial_score);
@@ -402,7 +500,8 @@ function analyzeFrame(blob) {
             
             // Update real-time stress prediction if available
             if (data.final_stress_score !== undefined) {
-                document.getElementById("stressScore").textContent = data.final_stress_score;
+                // show final stress on main probability display as well
+                document.getElementById("probability").textContent = data.final_stress_score;
                 updateStatus(`🔴 ${data.stress_level}`, getStatusClass(data.stress_level));
                 
                 // Update chart with new data point
@@ -414,8 +513,9 @@ function analyzeFrame(blob) {
         }
     })
     .catch(err => {
-        console.error("Frame analysis error:", err);
-        updateStatus("⚠️ Frame analysis failed", "status-stress");
+        console.error("❌ Frame analysis error:", err);
+        console.error("❌ Error details:", err.message);
+        updateStatus("⚠️ Frame analysis failed: " + err.message, "status-stress");
     });
 }
 
@@ -442,7 +542,7 @@ function finishAnalysis() {
     
     if (hrVal) payload.hr = parseFloat(hrVal);
     
-    fetch("http://127.0.0.1:5000/analyze_minute", {
+    fetch(`${API_BASE}/analyze_minute`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
@@ -537,7 +637,7 @@ function sendToBackend(imageBlob) {
 
     if (hrVal) formData.append("hr", hrVal);
 
-    fetch("http://127.0.0.1:5000/predict", {
+    fetch(`${API_BASE}/predict`, {
         method: "POST",
         body: formData
     })
@@ -636,6 +736,10 @@ function updateSuggestions(isStressed, prob) {
 
 function updateStatus(text, className) {
     let status = document.getElementById("status");
+    if (!status) {
+        console.warn("updateStatus: #status element not found");
+        return;
+    }
     status.textContent = text;
     status.className = "";
     status.classList.add(className);

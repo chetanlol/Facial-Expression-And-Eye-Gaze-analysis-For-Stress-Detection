@@ -3,7 +3,7 @@ import numpy as np
 import cv2
 import os
 
-URL = "http://127.0.0.1:5000/predict"
+URL = "http://127.0.0.1:5001/predict"
 
 def make_test_image(path):
     img = np.full((224,224,3), 128, dtype=np.uint8)

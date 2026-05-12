@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 import threading
 import time
+import os
 
 print("DEBUG: Backend app.py starting...")
 
@@ -210,8 +211,13 @@ def predict():
         if frame is None:
             return jsonify({"error": "Invalid image"}), 400
 
-        # Get facial stress score from ML model
-        facial_prob = predict_stress(frame)
+        # Get facial stress score from ML model (returns prob, smile_flag)
+        result = predict_stress(frame)
+        if isinstance(result, tuple):
+            facial_prob, smile_flag = result
+        else:
+            facial_prob = result
+            smile_flag = False
         facial_score = float(facial_prob) * 100.0  # Convert to 0-100 scale
 
         # Get latest physiological data
@@ -220,6 +226,7 @@ def predict():
         response = {
             "facial_probability": round(facial_prob, 4),
             "facial_score": round(facial_score, 2),
+            "smile_detected": bool(smile_flag)
         }
 
         # Multimodal fusion: 80% Facial + 20% HR (if available)
@@ -372,6 +379,7 @@ def manual_hr_page():
     return html_content
 
 if __name__ == "__main__":
-    print("🚀 Starting Stress Detection Server with WebSocket support...")
-    print("📡 Server accessible at: http://127.0.0.1:5000")
-    socketio.run(app, host="0.0.0.0", port=5000, debug=False)
+    port = int(os.environ.get('PORT', 5001))  # Default to 5001 if PORT not set
+    print(f"🚀 Starting Stress Detection Server with WebSocket support...")
+    print(f"📡 Server accessible at: http://127.0.0.1:{port}")
+    socketio.run(app, host="0.0.0.0", port=port, debug=False)
